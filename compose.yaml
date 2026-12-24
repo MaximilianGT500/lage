@@ -1,0 +1,60 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  lage:
+    image: ghcr.io/maximiliangt500/lage:${LAGE_TAG:-latest}
+    build: .
+    container_name: lage
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8097
+      DATABASE: /storage/lage.db
+    ports:
+      - ${LAGE_BIND:-127.0.0.1}:${LAGE_PORT:-8097}:8097
+    volumes:
+      - storage:/storage
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    profiles:
+      - caddy
+    container_name: lage-caddy
+    restart: unless-stopped
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      lage:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  storage:
+  caddy-data:
+  caddy-config:

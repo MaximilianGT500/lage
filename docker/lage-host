@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DIR="${LAGE_DIR:-/opt/lage}"
+REPO="MaximilianGT500/lage"
+RAW="${LAGE_RAW:-https://raw.githubusercontent.com/$REPO/main}"
+
+bold=""
+green=""
+yellow=""
+red=""
+reset=""
+if [ -t 1 ]; then
+  bold=$'\033[1m'
+  green=$'\033[32m'
+  yellow=$'\033[33m'
+  red=$'\033[31m'
+  reset=$'\033[0m'
+fi
+
+locale="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+case "${locale%%[_.@]*}" in
+  "" | C | POSIX | de) SPEECH="de" ;;
+  *) SPEECH="en" ;;
+esac
+
+pick() {
+  if [ "$SPEECH" = "en" ] && [ $# -gt 1 ]; then printf '%s' "$2"; else printf '%s' "$1"; fi
+}
+say() { printf '%s\n' "$(pick "$@")"; }
+ok() { printf '%s✓%s %s\n' "$green" "$reset" "$(pick "$@")"; }
+warn() { printf '%s!%s %s\n' "$yellow" "$reset" "$(pick "$@")"; }
+fail() {
+  printf '%s%s%s %s\n' "$red" "$(pick "Fehler:" "Error:")" "$reset" "$(pick "$@")" >&2
+  exit 1
+}
+
+[ "$(id -u)" -eq 0 ] || fail "Starte den Befehl mit sudo, zum Beispiel: sudo lage ${1:-help}" "Run the command with sudo, for example: sudo lage ${1:-help}"
+[ -f "$DIR/compose.yaml" ] || fail "In $DIR liegt keine Installation von Lage." "There is no installation of Lage in $DIR."
+command -v docker >/dev/null 2>&1 || fail "Docker fehlt auf diesem Server." "Docker is missing on this server."
+
+compose() { (cd "$DIR" && docker compose "$@"); }
+
+env_get() { sed -n "s/^$1=//p" "$DIR/.env" 2>/dev/null | tail -n 1 || true; }
+
+agree() {
+  local answer=""
+  printf '%s ' "$(pick "$1 (j/n)" "$2 (y/n)")"
+  IFS= read -r answer || answer=""
+  case "$answer" in j | J | ja | Ja | y | Y | yes | Yes) return 0 ;; *) return 1 ;; esac
+}
+
+state() {
+  local id
+  id="$(compose ps -q lage 2>/dev/null | head -n 1)"
+  if [ -z "$id" ]; then
+    printf 'stopped'
+    return 0
+  fi
+  docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || printf 'unknown'
+}
+
+running() {
+  [ "$(state)" = "healthy" ] || fail "Lage läuft gerade nicht. Starte es mit: sudo lage start" "Lage is not running right now. Start it with: sudo lage start"
+}
+
+wait_ready() {
+  local _
+  for _ in $(seq 1 60); do
+    if [ "$(state)" = "healthy" ]; then return 0; fi
+    sleep 1
+  done
+  compose logs --tail=20 lage
+  fail "Lage ist nicht hochgekommen, die letzten Zeilen aus dem Protokoll stehen oben." "Lage did not come up, the last lines of the log are above."
+}
+
+address() {
+  local public bind port
+  public="$(env_get PUBLIC_URL)"
+  bind="$(env_get LAGE_BIND)"
+  port="$(env_get LAGE_PORT)"
+  case "${bind:-127.0.0.1}" in
+    0.0.0.0 | ::) bind="$(hostname -I 2>/dev/null | awk '{ print $1 }')" ;;
+  esac
+  printf '%s' "${public:-http://${bind:-127.0.0.1}:${port:-8097}}"
+}
+
+inside() { compose exec -T -e "LAGE_LANGUAGE=$SPEECH" lage lage "$@" </dev/null; }
+
+status() {
+  local current newest state size
+  state="$(state)"
+  case "$state" in
+    healthy) ok "Lage läuft" "Lage is running" ;;
+    stopped) warn "Lage ist angehalten, starte es mit: sudo lage start" "Lage is stopped, start it with: sudo lage start" ;;
+    *) warn "Lage meldet den Zustand $state, mehr zeigt: sudo lage logs" "Lage reports the state $state, for details see: sudo lage logs" ;;
+  esac
+  say "  Adresse    $(address)" "  Address    $(address)"
+  if [ "$state" = "healthy" ]; then
+    current="$(inside version | tr -d '\r')"
+    printf '  Version    %s\n' "$current"
+    say "  Quellen    $(inside sources --short)" "  Sources    $(inside sources --short)"
+    size="$(compose exec -T lage du -sh /storage 2>/dev/null </dev/null | awk '{ print $1 }')"
+    say "  Datenbank  $size" "  Database   $size"
+    newest="$(curl -fsSL --max-time 5 "$RAW/package.json" 2>/dev/null | sed -n 's/^ *"version": "\([0-9.]*\)".*/\1/p' || true)"
+    if [ -n "$newest" ] && [ "$newest" != "$current" ] && [ "$(printf '%s\n%s\n' "$current" "$newest" | sort -V | tail -n 1)" = "$newest" ]; then
+      warn "Version $newest ist da, einspielen mit: sudo lage update" "Version $newest is out, install it with: sudo lage update"
+    fi
+  fi
+  say "  Ordner     $DIR" "  Folder     $DIR"
+}
+
+update() {
+  local script
+  if [ -f "$DIR/Dockerfile" ]; then
+    if [ -d "$DIR/.git" ]; then
+      git -C "$DIR" pull --ff-only
+      exec bash "$DIR/install.sh" --lang "$SPEECH" --update --dir "$DIR"
+    fi
+    fail "Lage läuft hier aus dem Quellcode. Spiel die neuen Dateien in $DIR ein und starte dann: sudo bash $DIR/install.sh --update" \
+      "Lage runs from source code here. Put the new files into $DIR and then run: sudo bash $DIR/install.sh --update"
+  fi
+  script="$(mktemp)"
+  curl -fsSL --retry 3 --max-time 60 "$RAW/install.sh" -o "$script" ||
+    fail "Das Installationsskript ließ sich nicht von GitHub laden." "The installation script could not be downloaded from GitHub."
+  bash "$script" --lang "$SPEECH" --update --dir "$DIR"
+  rm -f "$script"
+}
+
+holds_data() {
+  local list
+  list="$(tar -tf "$1" 2>/dev/null)" || return 1
+  case "$list" in *lage.db*) return 0 ;; *) return 1 ;; esac
+}
+
+backup() {
+  local dir="${1:-$DIR/backups}" base
+  running
+  umask 077
+  mkdir -p "$dir"
+  dir="$(cd "$dir" && pwd)"
+  base="$dir/lage-$(date +%Y-%m-%d-%H%M%S).tar"
+  if ! inside backup | gunzip >"$base" || ! holds_data "$base"; then
+    rm -f "$base"
+    fail "Die Sicherung hat nicht geklappt." "The backup failed."
+  fi
+  if [ -f "$DIR/.env" ]; then tar -rf "$base" -C "$DIR" .env; fi
+  gzip "$base"
+  ok "Gesichert in $base.gz ($(du -h "$base.gz" | awk '{ print $1 }'))" "Backed up to $base.gz ($(du -h "$base.gz" | awk '{ print $1 }'))"
+}
+
+restore() {
+  local file="${1:-}" done=0
+  [ -n "$file" ] || fail "Nenne die Sicherung, zum Beispiel: sudo lage restore $DIR/backups/lage-2026-12-24-120000.tar.gz" \
+    "Name the backup, for example: sudo lage restore $DIR/backups/lage-2026-12-24-120000.tar.gz"
+  [ -f "$file" ] || fail "Die Datei $file gibt es nicht." "There is no file $file."
+  file="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
+  agree "Lage anhalten und den Stand aus $(basename "$file") einspielen?" "Stop Lage and restore the state from $(basename "$file")?" ||
+    fail "Abgebrochen, es wurde nichts verändert." "Cancelled, nothing was changed."
+  compose stop lage
+  if compose run --rm --no-deps -T --name lage-cli -e "LAGE_LANGUAGE=$SPEECH" lage lage restore <"$file"; then done=1; fi
+  compose up -d
+  wait_ready
+  [ "$done" -eq 1 ] || fail "Die Sicherung ließ sich nicht einspielen, Lage läuft mit dem bisherigen Stand weiter." \
+    "The backup could not be restored, Lage keeps running with the previous state."
+  ok "Lage läuft mit dem Stand aus der Sicherung" "Lage is running with the state from the backup"
+}
+
+edit_env() {
+  local editor="${EDITOR:-}" before
+  if [ -z "$editor" ]; then
+    for editor in nano vim vi; do if command -v "$editor" >/dev/null 2>&1; then break; fi; done
+  fi
+  touch "$DIR/.env"
+  before="$(sha256sum "$DIR/.env")"
+  $editor "$DIR/.env"
+  if [ "$before" = "$(sha256sum "$DIR/.env")" ]; then
+    say "Nichts geändert." "Nothing changed."
+    return 0
+  fi
+  compose config --quiet || fail "Die .env enthält einen Fehler, siehe oben. Lage läuft unverändert weiter." "The .env contains an error, see above. Lage keeps running unchanged."
+  compose up -d --remove-orphans
+  wait_ready
+  ok "Die Änderungen gelten jetzt" "The changes are active now"
+}
+
+volumes() {
+  local project
+  project="$(compose config --format json | tr -d '\n' | sed -n 's/^{ *"name": *"\([^"]*\)".*/\1/p')"
+  docker volume ls -q --filter "label=com.docker.compose.project=${project:-lage}" | grep -E '_storage$' | tr '\n' ' ' || true
+}
+
+uninstall() {
+  local kept
+  agree "Lage von diesem Server entfernen? Deine Daten bleiben vorerst erhalten." "Remove Lage from this server? Your data stays for now." ||
+    fail "Abgebrochen." "Cancelled."
+  kept="$(volumes)"
+  compose --profile caddy down --remove-orphans
+  rm -f "$0"
+  ok "Lage ist entfernt" "Lage is removed"
+  say "Einstellungen und Daten liegen noch auf dem Server. Endgültig löschst du sie mit:" "Settings and data are still on the server. Delete them for good with:"
+  printf '  docker volume rm %s\n  rm -r %s\n' "${kept:-lage_storage }" "$DIR"
+}
+
+entry() { printf '  %-25s%s\n' "$1" "$(pick "$2" "$3")"; }
+
+help() {
+  printf '%s%s%s\n\n' "$bold" "$(pick "Lage auf diesem Server" "Lage on this server")" "$reset"
+  entry "lage status" "Zustand, Version und Adresse" "State, version and address"
+  entry "lage sources" "Welche Quellen gerade liefern und welche nicht" "Which sources deliver right now and which do not"
+  entry "lage logs" "Protokoll mitlesen" "Follow the log"
+  entry "lage start | stop" "Lage starten oder anhalten" "Start or stop Lage"
+  entry "lage restart" "Lage neu starten" "Restart Lage"
+  entry "lage env" "Einstellungen in der .env ändern und übernehmen" "Change the settings in .env and apply them"
+  entry "lage update" "Daten sichern und auf die neueste Version aktualisieren" "Back up the data and update to the newest version"
+  entry "lage backup [$(pick ordner folder)]" "Daten sichern, Lage läuft dabei weiter" "Back up the data while Lage keeps running"
+  entry "lage restore <$(pick datei file)>" "Eine Sicherung einspielen" "Restore a backup"
+  entry "lage uninstall" "Lage entfernen, die Daten bleiben" "Remove Lage, the data stays"
+}
+
+command="${1:-help}"
+if [ $# -gt 0 ]; then shift; fi
+case "$command" in
+  status) status ;;
+  sources)
+    running
+    inside sources
+    ;;
+  logs)
+    cd "$DIR"
+    exec docker compose logs -f --tail=200 "${@:-lage}"
+    ;;
+  start)
+    compose up -d
+    wait_ready
+    ok "Lage läuft unter $(address)" "Lage is running at $(address)"
+    ;;
+  stop) compose stop ;;
+  restart)
+    compose restart lage
+    wait_ready
+    ok "Lage läuft unter $(address)" "Lage is running at $(address)"
+    ;;
+  env) edit_env ;;
+  update) update ;;
+  backup) backup "$@" ;;
+  restore) restore "$@" ;;
+  version) inside version ;;
+  uninstall) uninstall ;;
+  help | --help | -h) help ;;
+  *) fail "Den Befehl $command gibt es nicht. Alle Befehle zeigt: sudo lage help" "There is no command $command. All commands are listed by: sudo lage help" ;;
+esac

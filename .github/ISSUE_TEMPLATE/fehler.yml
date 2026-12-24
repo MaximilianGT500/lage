@@ -1,0 +1,54 @@
+name: Fehler melden
+description: Etwas funktioniert nicht so, wie es soll
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke, dass du dir die Zeit nimmst. Schau bitte zuerst in die [offenen Issues](https://github.com/MaximilianGT500/lage/issues) und unter [Wenn etwas nicht klappt](https://github.com/MaximilianGT500/lage/blob/main/docs/installation.md#wenn-etwas-nicht-klappt).
+        Sicherheitslücken meldest du bitte vertraulich, wie in der [SECURITY.md](https://github.com/MaximilianGT500/lage/blob/main/SECURITY.md) beschrieben.
+  - type: input
+    id: version
+    attributes:
+      label: Version von Lage
+      description: Zeigt `sudo lage status` oder `docker compose exec lage lage version`.
+      placeholder: 2.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options:
+        - Installationsskript
+        - Docker Compose
+        - Node.js ohne Docker
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Seite und Quelle
+      description: Auf welcher Seite fällt es auf, und welche Quelle steht dort?
+      placeholder: Strom, SMARD.de
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du gemacht, was ist passiert und was hättest du erwartet? Bei falschen Werten hilft der Wert, der bei der Quelle selbst steht.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Seite „Tanken“ öffnen
+        2. Nach „07743“ suchen
+        3. …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Protokoll
+      description: Passende Zeilen aus `sudo lage sources`, `sudo lage logs` oder `docker compose logs lage`. Nimm vorher deinen Schlüssel heraus.
+      render: shell

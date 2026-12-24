@@ -1,0 +1,11 @@
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!public
+!data
+!shared
+!src
+!server
+!docker/lage

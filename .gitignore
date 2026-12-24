@@ -1,0 +1,9 @@
+/backups
+/check
+/storage
+dist
+node_modules
+.env
+.compose.sha256
+compose.override.yaml
+compose.yaml.eigene

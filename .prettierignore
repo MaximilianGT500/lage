@@ -1,0 +1,6 @@
+dist
+check
+data
+node_modules
+package-lock.json
+src/app/germany.json

@@ -1,0 +1,57 @@
+{
+  "name": "lage",
+  "version": "2.1.0",
+  "description": "Live-Lagebild für Deutschland",
+  "license": "MIT",
+  "homepage": "https://lunoxia-studio.de/lage/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MaximilianGT500/lage.git"
+  },
+  "bugs": "https://github.com/MaximilianGT500/lage/issues",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build",
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.ts",
+    "demo": "node --disable-warning=ExperimentalWarning server/index.ts --demo",
+    "demo:build": "vite build --config demo/vite.config.ts",
+    "cli": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/cli.ts",
+    "sources": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/sources.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.ts\"",
+    "check": "tsc -p . && tsc -p demo",
+    "pages": "node scripts/pages.mjs",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "fast-xml-parser": "^5.12.2",
+    "hono": "^5.0.5"
+  },
+  "devDependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "lucide-react": "^1.96.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
