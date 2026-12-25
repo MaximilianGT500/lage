@@ -100,7 +100,7 @@ status() {
     current="$(inside version | tr -d '\r')"
     printf '  Version    %s\n' "$current"
     say "  Quellen    $(inside sources --short)" "  Sources    $(inside sources --short)"
-    size="$(compose exec -T lage du -sh /storage 2>/dev/null </dev/null | awk '{ print $1 }')"
+    size="$(du -sh "$DIR/storage" 2>/dev/null | awk '{ print $1 }')"
     say "  Datenbank  $size" "  Database   $size"
     newest="$(curl -fsSL --max-time 5 "$RAW/package.json" 2>/dev/null | sed -n 's/^ *"version": "\([0-9.]*\)".*/\1/p' || true)"
     if [ -n "$newest" ] && [ "$newest" != "$current" ] && [ "$(printf '%s\n%s\n' "$current" "$newest" | sort -V | tail -n 1)" = "$newest" ]; then
@@ -184,22 +184,14 @@ edit_env() {
   ok "Die Änderungen gelten jetzt" "The changes are active now"
 }
 
-volumes() {
-  local project
-  project="$(compose config --format json | tr -d '\n' | sed -n 's/^{ *"name": *"\([^"]*\)".*/\1/p')"
-  docker volume ls -q --filter "label=com.docker.compose.project=${project:-lage}" | grep -E '_storage$' | tr '\n' ' ' || true
-}
-
 uninstall() {
-  local kept
   agree "Lage von diesem Server entfernen? Deine Daten bleiben vorerst erhalten." "Remove Lage from this server? Your data stays for now." ||
     fail "Abgebrochen." "Cancelled."
-  kept="$(volumes)"
   compose --profile caddy down --remove-orphans
   rm -f "$0"
   ok "Lage ist entfernt" "Lage is removed"
-  say "Einstellungen und Daten liegen noch auf dem Server. Endgültig löschst du sie mit:" "Settings and data are still on the server. Delete them for good with:"
-  printf '  docker volume rm %s\n  rm -r %s\n' "${kept:-lage_storage }" "$DIR"
+  say "Einstellungen und Daten liegen noch in $DIR. Endgültig löschst du sie mit:" "Settings and data are still in $DIR. Delete them for good with:"
+  printf '  sudo rm -r %s\n' "$DIR"
 }
 
 entry() { printf '  %-25s%s\n' "$1" "$(pick "$2" "$3")"; }

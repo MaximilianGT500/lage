@@ -121,7 +121,7 @@ Bei `TRUSTED_PROXIES` lohnt sich ein genauer Blick. Steht hinter einem Webserver
 | Variable              | Was sie bewirkt                                                                               | Standard |
 | --------------------- | --------------------------------------------------------------------------------------------- | -------- |
 | `REQUESTS_PER_MINUTE` | Wie viele Anfragen ein Besucher pro Minute stellen darf. Eine offene Seite braucht etwa zehn. | `120`    |
-| `LAGE_TAG`            | Welches Image läuft: `latest`, eine Reihe wie `2.1` oder eine genaue Version wie `2.1.0`      | `latest` |
+| `LAGE_TAG`            | Welches Image läuft: `latest`, eine Reihe wie `2.2` oder eine genaue Version wie `2.2.0`      | `latest` |
 
 ## Typische Fehler
 

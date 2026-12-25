@@ -659,6 +659,46 @@ report() {
   say "  sudo lage help       Alle Befehle" "  sudo lage help       All commands"
 }
 
+prepare_data() {
+  local project pair target volume source moved="" targets=()
+  project="$(compose config --format json | tr -d '\n' | sed -n 's/^{ *"name": *"\([^"]*\)".*/\1/p')"
+  for pair in storage:storage caddy-data:caddy/data caddy-config:caddy/config; do
+    target="$DIR/${pair#*:}"
+    if [ -n "$(ls -A "$target" 2>/dev/null)" ]; then continue; fi
+    volume="$(docker volume ls -q --filter "label=com.docker.compose.project=${project:-lage}" --filter "label=com.docker.compose.volume=${pair%%:*}" | head -n 1)"
+    if [ -z "$volume" ]; then continue; fi
+    source="$(docker volume inspect -f '{{.Mountpoint}}' "$volume")"
+    if [ -z "$(ls -A "$source" 2>/dev/null)" ]; then continue; fi
+    if [ -z "$moved" ]; then compose --profile caddy stop >>"$LOG" 2>&1 || true; fi
+    targets+=("$target")
+    mkdir -p "$(dirname "$target")"
+    rm -rf "${target:?}.neu"
+    if ! cp -a "$source" "$target.neu" 2>>"$LOG"; then
+      for target in "${targets[@]}"; do rm -rf "${target:?}.neu"; done
+      if [ -f "$DIR/.compose.vorher" ]; then
+        mv "$DIR/.compose.vorher" "$DIR/compose.yaml"
+        (cd "$DIR" && sha256sum compose.yaml >.compose.sha256)
+      fi
+      compose start >>"$LOG" 2>&1 || true
+      fail "Das Volume $volume ließ sich nicht nach $DIR kopieren. Es ist unverändert, Lage läuft damit weiter. Mehr steht in $LOG." \
+        "The volume $volume could not be copied to $DIR. It is unchanged and Lage keeps using it. See $LOG for details."
+    fi
+    moved="$moved $volume"
+  done
+  for target in "${targets[@]}"; do
+    if [ -d "$target" ]; then rmdir "$target"; fi
+    mv "$target.neu" "$target"
+  done
+  if [ ! -d "$DIR/storage" ]; then install -d -m 700 -o 1000 -g 1000 "$DIR/storage"; fi
+  rm -f "$DIR/.compose.vorher"
+  if [ -n "$moved" ]; then
+    ok "Deine Daten liegen jetzt in Ordnern unter $DIR" \
+        "Your data is now in folders under $DIR"
+    say "Die alten Volumes bleiben als Reserve. Läuft alles, löschst du sie mit: sudo docker volume rm$moved" \
+        "The old volumes stay as a reserve. Once everything works, delete them with: sudo docker volume rm$moved"
+  fi
+}
+
 start_containers() {
   compose up -d "$@"
 }
@@ -674,6 +714,7 @@ install_lage() {
   fetch_files
   write_env
   get_image
+  prepare_data
   task "Container starten" "Starting the container" start_containers ||
     fail "Der Container ließ sich nicht starten. Mehr steht in $LOG." "The container could not be started. See $LOG for details."
   wait_healthy
@@ -723,6 +764,7 @@ update_lage() {
   ensure_docker
   before="$(running_version)"
   save_before_update
+  if [ -z "$SOURCE" ]; then cp -p "$DIR/compose.yaml" "$DIR/.compose.vorher"; fi
   fetch_files
   if [ ! -f "$DIR/.env" ]; then
     cp "$DIR/$(pick .env.example .env.en.example)" "$DIR/.env"
@@ -730,6 +772,7 @@ update_lage() {
   fi
   if [ -n "$changed" ]; then reconfigure; fi
   get_image
+  prepare_data
   task "Container neu starten" "Restarting the container" start_containers --remove-orphans ||
     fail "Der Container ließ sich nicht starten. Mehr steht in $LOG." "The container could not be started. See $LOG for details."
   wait_healthy

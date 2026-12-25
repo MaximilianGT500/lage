@@ -97,7 +97,7 @@ Eine neue Seite braucht eine Zeile in `src/app/app.tsx`, eine in `src/app/sideba
 
 Ob alle Quellen noch so antworten, wie der Code es erwartet, zeigt nur `npm run sources`.
 
-Änderst du `install.sh` oder etwas in `docker/`, prüf es mit `shellcheck install.sh docker/lage docker/lage-host`.
+Änderst du `install.sh` oder etwas in `docker/`, prüf es mit `shellcheck install.sh docker/lage docker/lage-host docker/entrypoint.sh`.
 
 ## Demo für den Browser
 

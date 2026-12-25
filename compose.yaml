@@ -10,6 +10,7 @@ services:
     build: .
     container_name: lage
     restart: unless-stopped
+    user: '0:0'
     env_file:
       - path: .env
         required: false
@@ -20,12 +21,18 @@ services:
     ports:
       - ${LAGE_BIND:-127.0.0.1}:${LAGE_PORT:-8097}:8097
     volumes:
-      - storage:/storage
+      - ./storage:/storage
     read_only: true
     tmpfs:
       - /tmp
     cap_drop:
       - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - KILL
+      - SETGID
+      - SETUID
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 20s
@@ -45,16 +52,11 @@ services:
       DOMAIN: ${DOMAIN:-localhost}
     volumes:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
+      - ./caddy/data:/data
+      - ./caddy/config:/config
     security_opt:
       - no-new-privileges:true
     depends_on:
       lage:
         condition: service_healthy
     logging: *logging
-
-volumes:
-  storage:
-  caddy-data:
-  caddy-config:

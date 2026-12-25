@@ -8,4 +8,5 @@
 !shared
 !src
 !server
+!docker/entrypoint.sh
 !docker/lage

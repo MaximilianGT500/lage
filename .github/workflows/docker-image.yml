@@ -67,20 +67,27 @@ jobs:
       - name: Start im Container prüfen
         run: |
           docker image ls lage:test --format 'Größe: {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
-          docker run -d --name lage-test --read-only --tmpfs /tmp --cap-drop ALL -p 127.0.0.1:8097:8097 lage:test
+          docker tag lage:test "$IMAGE:pruefung"
+          export LAGE_TAG=pruefung
+          docker compose up -d --no-build
           for _ in $(seq 1 60); do
-            if [ "$(docker inspect -f '{{.State.Health.Status}}' lage-test)" = "healthy" ]; then
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' lage)" = "healthy" ]; then
               curl -fsS http://127.0.0.1:8097/healthz
-              docker exec lage-test lage version
-              docker exec lage-test lage sources
-              docker exec lage-test lage backup >sicherung.tar.gz
-              docker stop lage-test
-              docker run --rm -i --volumes-from lage-test lage:test lage restore <sicherung.tar.gz
+              docker compose exec -T lage lage version
+              docker compose exec -T lage lage sources
+              docker compose exec -T lage lage backup >sicherung.tar.gz
+              tar -tzf sicherung.tar.gz
+              docker compose stop
+              sudo test "$(sudo find storage ! -uid 1000 | wc -l)" -eq 0
+              test "$(stat -c %a storage)" = 700
+              docker compose run --rm --no-deps -T lage lage restore <sicherung.tar.gz
+              test -z "$(docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}}{{end}}{{end}}' lage)"
+              docker compose down
               exit 0
             fi
             sleep 1
           done
-          docker logs lage-test
+          docker compose logs
           exit 1
 
       - name: Tags bestimmen

@@ -2,6 +2,29 @@
 
 Alle wichtigen Änderungen an Lage stehen in dieser Datei. Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## 2.2.0 (2026-12-25)
+
+Deine Daten liegen jetzt in normalen Ordnern neben der `compose.yaml` statt in Docker-Volumes.
+
+### Geändert
+
+- **Ordner statt Volumes**: Die Datenbank in `storage`, die Zertifikate von Caddy in `caddy`. Mit dem Installationsskript findest du alles unter `/opt/lage`. Der Container setzt beim Start die Rechte: Lesen kann den Ordner `storage` nur root und der Benutzer 1000
+
+### Update
+
+Mit dem Installationsskript genügt `sudo lage update`, deine Daten ziehen dabei um. Die alten Volumes bleiben liegen, bis du sie löschst.
+
+Mit Docker Compose allein nimmst du sie über eine Sicherung mit:
+
+```sh
+docker compose exec -T lage lage backup >lage.tar.gz
+docker compose down
+curl -fsSLO https://raw.githubusercontent.com/MaximilianGT500/lage/main/compose.yaml
+docker compose pull
+docker compose run --rm --no-deps -T lage lage restore <lage.tar.gz
+docker compose up -d
+```
+
 ## 2.1.0 (2026-12-24)
 
 Lage lässt sich jetzt mit einem Befehl installieren und kommt als fertiges Image aus der GitHub Container Registry. Dazu gibt es Anleitungen auf Deutsch und Englisch und eine Demo, die ganz im Browser läuft.

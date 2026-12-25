@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version von Lage
       description: Zeigt `sudo lage status` oder `docker compose exec lage lage version`.
-      placeholder: 2.1.0
+      placeholder: 2.2.0
     validations:
       required: true
   - type: dropdown

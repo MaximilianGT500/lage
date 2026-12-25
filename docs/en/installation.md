@@ -92,11 +92,11 @@ At first Lage only listens on `127.0.0.1:8097`. How to make it reachable under a
 | Tag      | What you get                       |
 | -------- | ---------------------------------- |
 | `latest` | The newest state                   |
-| `2.1`    | Version 2.1 with all its bug fixes |
-| `2.1.0`  | Exactly this version               |
+| `2.2`    | Version 2.2 with all its bug fixes |
+| `2.2.0`  | Exactly this version               |
 | `sha-…`  | The image of a specific commit     |
 
-The image runs on `amd64` and `arm64`. The container works without root privileges and its file system is read-only. It can only write to the volume `storage`, where the database lives.
+The image runs on `amd64` and `arm64`. Lage works without root privileges, and the file system of the container is read-only. Lage can only write to the folder `storage` next to the `compose.yaml`, which holds the database. It belongs to user 1000, other users of the server cannot read it. The container sets the permissions itself when it starts. If you add Caddy, it puts its certificates into the folder `caddy`. There are no Docker volumes.
 
 Your own changes go into a `compose.override.yaml` next to it. Docker picks it up by itself, and an update leaves it alone.
 

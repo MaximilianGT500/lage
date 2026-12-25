@@ -85,7 +85,7 @@ jobs:
 
       - name: Skripte prüfen
         run: |
-          shellcheck install.sh docker/lage docker/lage-host
+          shellcheck install.sh docker/lage docker/lage-host docker/entrypoint.sh
           bash install.sh --lang de --help
           bash install.sh --lang en --help
           sudo bash install.sh --check --yes

@@ -121,7 +121,7 @@ All of them are optional.
 | Variable              | What it does                                                                     | Default  |
 | --------------------- | -------------------------------------------------------------------------------- | -------- |
 | `REQUESTS_PER_MINUTE` | How many requests one visitor may make per minute. An open page needs about ten. | `120`    |
-| `LAGE_TAG`            | Which image runs: `latest`, a series like `2.1` or an exact version like `2.1.0` | `latest` |
+| `LAGE_TAG`            | Which image runs: `latest`, a series like `2.2` or an exact version like `2.2.0` | `latest` |
 
 ## Typical mistakes
 
